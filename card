@@ -1,0 +1,437 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>ハングル単語カード＆発音練習</title>
+<style>
+  :root {
+    --primary: #4f46e5;
+    --primary-light: #eef2ff;
+    --success: #10b981;
+    --danger: #ef4444;
+    --bg: #f8fafc;
+    --card-bg: #ffffff;
+    --text: #1e293b;
+    --muted: #64748b;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Yu Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    margin: 0;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    min-height: 100vh;
+  }
+  .container {
+    width: 100%;
+    max-width: 440px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  h1 { font-size: 1.15rem; margin: 0; color: var(--primary); }
+  .btn-small {
+    background: var(--primary-light);
+    color: var(--primary);
+    border: none;
+    padding: 8px 12px;
+    border-radius: 8px;
+    font-weight: bold;
+    font-size: 0.85rem;
+    cursor: pointer;
+  }
+  .deck-bar {
+    display: flex;
+    gap: 8px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+  }
+  .deck-tab {
+    background: #e2e8f0;
+    color: var(--text);
+    border: none;
+    padding: 6px 14px;
+    border-radius: 20px;
+    font-size: 0.85rem;
+    white-space: nowrap;
+    cursor: pointer;
+  }
+  .deck-tab.active {
+    background: var(--primary);
+    color: #fff;
+    font-weight: bold;
+  }
+  .progress {
+    text-align: center;
+    font-size: 0.85rem;
+    color: var(--muted);
+  }
+  .card {
+    background: var(--card-bg);
+    border-radius: 20px;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+    padding: 28px 20px;
+    min-height: 230px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    text-align: center;
+    cursor: pointer;
+    position: relative;
+    transition: transform 0.15s;
+    user-select: none;
+  }
+  .card:active { transform: scale(0.98); }
+  .badge {
+    position: absolute;
+    top: 14px;
+    left: 16px;
+    font-size: 0.75rem;
+    background: var(--primary-light);
+    color: var(--primary);
+    padding: 3px 8px;
+    border-radius: 6px;
+  }
+  .audio-hint {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .hangul {
+    font-size: 3.2rem;
+    font-weight: bold;
+    margin: 12px 0;
+    letter-spacing: 2px;
+  }
+  .back-info {
+    display: none;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 8px;
+    border-top: 1px solid #e2e8f0;
+    padding-top: 12px;
+    width: 100%;
+  }
+  .card.flipped .back-info { display: flex; }
+  .reading { font-size: 1.1rem; font-weight: bold; color: var(--primary); }
+  .meaning { font-size: 1rem; color: var(--text); }
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  .btn {
+    padding: 14px;
+    border-radius: 12px;
+    border: none;
+    font-size: 0.95rem;
+    font-weight: bold;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+  }
+  .btn-audio { background: #e0e7ff; color: var(--primary); }
+  .btn-mic { background: #fef3c7; color: #b45309; }
+  .btn-mic.listening { background: var(--danger); color: #fff; animation: pulse 1s infinite; }
+  .nav-controls {
+    display: flex;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  .btn-nav {
+    flex: 1;
+    background: #fff;
+    border: 1px solid #cbd5e1;
+    color: var(--text);
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
+  .mic-result {
+    background: #fff;
+    border-radius: 12px;
+    padding: 12px;
+    font-size: 0.9rem;
+    text-align: center;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid #e2e8f0;
+  }
+  .modal {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.5);
+    padding: 20px;
+    align-items: center;
+    justify-content: center;
+    z-index: 100;
+  }
+  .modal.open { display: flex; }
+  .modal-content {
+    background: #fff;
+    border-radius: 16px;
+    padding: 20px;
+    width: 100%;
+    max-width: 400px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  textarea, input {
+    width: 100%;
+    padding: 10px;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    font-size: 0.9rem;
+  }
+  @keyframes pulse {
+    0% { opacity: 1; }
+    50% { opacity: 0.7; }
+    100% { opacity: 1; }
+  }
+</style>
+</head>
+<body>
+
+<div class="container">
+  <header>
+    <h1>🇰🇷 ハングル単語カード</h1>
+    <button class="btn-small" onclick="openModal()">＋ 単語を追加</button>
+  </header>
+
+  <div class="deck-bar" id="deckBar"></div>
+
+  <div class="progress" id="progressText">1 / 1</div>
+
+  <div class="card" id="flashcard" onclick="handleCardTap()">
+    <span class="badge" id="cardDeckBadge">1日目</span>
+    <span class="audio-hint">🔊 タップで音声＆答え</span>
+    <div class="hangul" id="cardHangul">아</div>
+    <div class="back-info">
+      <div class="reading" id="cardReading">ア (a)</div>
+      <div class="meaning" id="cardMeaning">基本母音</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <button class="btn btn-audio" onclick="speakCurrent()">🔊 手本を聞く</button>
+    <button class="btn btn-mic" id="micBtn" onclick="startSpeechCheck()">🎤 発音チェック</button>
+  </div>
+
+  <div class="mic-result" id="micResult">マイクボタンを押して発音してみよう</div>
+
+  <div class="nav-controls">
+    <button class="btn-nav" onclick="prevCard()">← 前へ</button>
+    <button class="btn-nav" onclick="nextCard()">次へ →</button>
+  </div>
+</div>
+
+<!-- 単語追加モーダル -->
+<div class="modal" id="addModal">
+  <div class="modal-content">
+    <h3 style="margin:0;">新しい単語を追加</h3>
+    <input type="text" id="newDeckName" placeholder="デッキ名（例：2日目、推し活）" value="2日目">
+    <textarea id="bulkInput" rows="5" placeholder="1行に1つ「ハングル, 読み方, 意味」の形式で貼り付け&#10;例：&#10;가, カ (ga), 基本子音&#10;친구, チング, 友達"></textarea>
+    <div style="display:flex; gap:8px;">
+      <button class="btn" style="flex:1; background:#e2e8f0;" onclick="closeModal()">閉じる</button>
+      <button class="btn" style="flex:1; background:var(--primary); color:#fff;" onclick="addCards()">追加する</button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const defaultCards = [
+    { deck: "1日目", hangul: "아", reading: "ア (a)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "야", reading: "ヤ (ya)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "어", reading: "オ (eo)", meaning: "基本母音（縦に開くオ）" },
+    { deck: "1日目", hangul: "여", reading: "ヨ (yeo)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "이", reading: "イ (i)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "오", reading: "オ (o)", meaning: "基本母音（すぼめるオ）" },
+    { deck: "1日目", hangul: "요", reading: "ヨ (yo)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "우", reading: "ウ (u)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "유", reading: "ユ (yu)", meaning: "基本母音" },
+    { deck: "1日目", hangul: "으", reading: "ウ (eu)", meaning: "基本母音（横に引くウ）" },
+    { deck: "1日目", hangul: "사랑", reading: "サラン", meaning: "愛" },
+    { deck: "1日目", hangul: "오빠", reading: "オッパ", meaning: "お兄さん（女性から）" },
+    { deck: "1日目", hangul: "가수", reading: "カス", meaning: "歌手" },
+    { deck: "1日目", hangul: "안녕하세요", reading: "アンニョンハセヨ", meaning: "こんにちは" },
+    { deck: "1日目", hangul: "감사합니다", reading: "カムサハムニダ", meaning: "ありがとうございます" },
+    { deck: "1日目", hangul: "네", reading: "ネ", meaning: "はい" },
+    { deck: "1日目", hangul: "아니요", reading: "アニヨ", meaning: "いいえ" },
+    { deck: "1日目", hangul: "맛있어요", reading: "マシッソヨ", meaning: "美味しいです" }
+  ];
+
+  let cards = JSON.parse(localStorage.getItem("hangulCards_v1")) || defaultCards;
+  let currentDeck = "すべて";
+  let currentIndex = 0;
+
+  function saveCards() {
+    localStorage.setItem("hangulCards_v1", JSON.stringify(cards));
+  }
+
+  function getFilteredCards() {
+    if (currentDeck === "すべて") return cards;
+    return cards.filter(c => c.deck === currentDeck);
+  }
+
+  function renderDecks() {
+    const decks = ["すべて", ...new Set(cards.map(c => c.deck))];
+    const bar = document.getElementById("deckBar");
+    bar.innerHTML = "";
+    decks.forEach(d => {
+      const btn = document.createElement("button");
+      btn.className = "deck-tab" + (d === currentDeck ? " active" : "");
+      btn.textContent = d;
+      btn.onclick = () => {
+        currentDeck = d;
+        currentIndex = 0;
+        renderDecks();
+        renderCard();
+      };
+      bar.appendChild(btn);
+    });
+  }
+
+  function renderCard() {
+    const list = getFilteredCards();
+    const cardEl = document.getElementById("flashcard");
+    cardEl.classList.remove("flipped");
+    document.getElementById("micResult").textContent = "マイクボタンを押して発音してみよう";
+    document.getElementById("micResult").style.color = "var(--text)";
+
+    if (list.length === 0) {
+      document.getElementById("cardHangul").textContent = "カードなし";
+      document.getElementById("progressText").textContent = "0 / 0";
+      return;
+    }
+    if (currentIndex >= list.length) currentIndex = 0;
+    const item = list[currentIndex];
+    document.getElementById("cardDeckBadge").textContent = item.deck;
+    document.getElementById("cardHangul").textContent = item.hangul;
+    document.getElementById("cardReading").textContent = item.reading;
+    document.getElementById("cardMeaning").textContent = item.meaning;
+    document.getElementById("progressText").textContent = `${currentIndex + 1} / ${list.length}`;
+  }
+
+  function handleCardTap() {
+    document.getElementById("flashcard").classList.toggle("flipped");
+    speakCurrent();
+  }
+
+  function speakCurrent() {
+    const list = getFilteredCards();
+    if (!list.length) return;
+    const utter = new SpeechSynthesisUtterance(list[currentIndex].hangul);
+    utter.lang = "ko-KR";
+    utter.rate = 0.85;
+    speechSynthesis.cancel();
+    speechSynthesis.speak(utter);
+  }
+
+  function nextCard() {
+    const list = getFilteredCards();
+    if (!list.length) return;
+    currentIndex = (currentIndex + 1) % list.length;
+    renderCard();
+  }
+
+  function prevCard() {
+    const list = getFilteredCards();
+    if (!list.length) return;
+    currentIndex = (currentIndex - 1 + list.length) % list.length;
+    renderCard();
+  }
+
+  function startSpeechCheck() {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    const resultEl = document.getElementById("micResult");
+    const micBtn = document.getElementById("micBtn");
+    if (!SpeechRecognition) {
+      resultEl.textContent = "このブラウザは音声認識に対応していません（Chrome推奨）";
+      return;
+    }
+    const list = getFilteredCards();
+    if (!list.length) return;
+    const target = list[currentIndex].hangul.replace(/\s+/g, "");
+    const recognition = new SpeechRecognition();
+    recognition.lang = "ko-KR";
+    recognition.interimResults = false;
+    micBtn.classList.add("listening");
+    micBtn.textContent = "聞き取り中...";
+    resultEl.textContent = "韓国語で話しかけてください...";
+    recognition.onresult = (event) => {
+      const spoken = event.results[0][0].transcript.replace(/\s+/g, "");
+      if (spoken === target || spoken.includes(target) || target.includes(spoken)) {
+        resultEl.innerHTML = `🎉 <strong>バッチリ！</strong> 認識結果: 「${spoken}」`;
+        resultEl.style.color = "var(--success)";
+      } else {
+        resultEl.innerHTML = `惜しい！認識結果: 「${spoken}」（手本: ${target}）`;
+        resultEl.style.color = "var(--danger)";
+      }
+    };
+    recognition.onerror = () => {
+      resultEl.textContent = "音声が聞き取れませんでした。もう一度お試しください。";
+    };
+    recognition.onend = () => {
+      micBtn.classList.remove("listening");
+      micBtn.textContent = "🎤 発音チェック";
+    };
+    recognition.start();
+  }
+
+  function openModal() { document.getElementById("addModal").classList.add("open"); }
+  function closeModal() { document.getElementById("addModal").classList.remove("open"); }
+
+  function addCards() {
+    const deck = document.getElementById("newDeckName").value.trim() || "追加単語";
+    const text = document.getElementById("bulkInput").value.trim();
+    if (!text) return;
+    const lines = text.split("\n");
+    let addedCount = 0;
+    lines.forEach(line => {
+      const parts = line.split(/[,、\t]/).map(s => s.trim());
+      if (parts[0]) {
+        cards.push({
+          deck: deck,
+          hangul: parts[0],
+          reading: parts[1] || "",
+          meaning: parts[2] || ""
+        });
+        addedCount++;
+      }
+    });
+    if (addedCount > 0) {
+      saveCards();
+      currentDeck = deck;
+      currentIndex = 0;
+      renderDecks();
+      renderCard();
+      document.getElementById("bulkInput").value = "";
+      closeModal();
+    }
+  }
+
+  renderDecks();
+  renderCard();
+</script>
+</body>
+</html>
